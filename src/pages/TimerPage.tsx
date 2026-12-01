@@ -22,12 +22,12 @@ export function TimerPage() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-      <div className="flex min-w-0 flex-col gap-6">
+      <div className="stagger flex min-w-0 flex-col gap-6">
         <TimerCard />
         <TaskList />
       </div>
 
-      <aside className="flex flex-col gap-6">
+      <aside className="stagger flex flex-col gap-6">
         <Card title="Hoy" icon={<Hourglass width={16} height={16} />}>
           <div className="grid grid-cols-3 gap-2 text-center">
             <Stat value={formatMinutes(stats.todayMinutes)} label="estudiado" />
@@ -59,14 +59,14 @@ export function TimerPage() {
         >
           <div className="pixel-box-flat mb-4 bg-card px-3 py-2 text-center">
             <div className="text-muted text-lg leading-none">Saldo para canjear</div>
-            <div className="font-pixel text-pink-deep mt-1 text-lg">{formatMinutes(balance)}</div>
+            <div key={balance} className="font-pixel text-pink-deep animate-tick mt-1 text-lg">{formatMinutes(balance)}</div>
           </div>
           {goals.length === 0 ? (
             <Empty icon={<Gift width={32} height={32} />}>
               Aún no te han enviado regalos. ¡Agrega amigos y motívense entre ustedes!
             </Empty>
           ) : (
-            <div className="flex flex-col gap-4">
+            <div className="stagger flex flex-col gap-4">
               {goals.slice(0, 3).map((v) => (
                 <VoucherCard key={v.id} voucher={v} balance={balance} compact />
               ))}
@@ -86,7 +86,7 @@ export function TimerPage() {
 function Stat({ value, label, icon }: { value: string; label: string; icon?: React.ReactNode }) {
   return (
     <div className="pixel-box-flat bg-card-2 px-1 py-2">
-      <div className="font-pixel flex items-center justify-center gap-1 text-[0.7rem]">
+      <div key={value} className="font-pixel animate-tick flex items-center justify-center gap-1 text-[0.7rem]">
         {icon}
         {value}
       </div>

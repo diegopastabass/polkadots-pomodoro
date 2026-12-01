@@ -19,7 +19,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#1c1820' : '#efb3d6')
+    // Ambas variantes (claro/oscuro del sistema) siguen el tema elegido en la app
+    document
+      .querySelectorAll('meta[name="theme-color"]')
+      .forEach((m) => m.setAttribute('content', theme === 'dark' ? '#1c1820' : '#efb3d6'))
     try {
       localStorage.setItem('theme', theme)
     } catch {

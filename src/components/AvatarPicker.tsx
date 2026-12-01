@@ -20,7 +20,9 @@ export function AvatarPicker({
   return (
     <div>
       <div className="mb-3 flex items-center gap-4">
-        <Avatar id={value} bg={bg} size={72} mood="active" />
+        <span key={value + bg} className="animate-tick inline-flex">
+          <Avatar id={value} bg={bg} size={72} mood="active" />
+        </span>
         <div className="leading-tight">
           <div className="text-xl">{avatarDef(value).label}</div>
           <div className="text-muted text-lg">Fondo: {AVATAR_BGS.find((b) => b.id === bg)?.label ?? 'Automático'}</div>
@@ -35,13 +37,13 @@ export function AvatarPicker({
             role="tab"
             aria-selected={cat === c.id}
             onClick={() => setCat(c.id)}
-            className={`font-pixel pixel-box-flat px-2 py-1 text-[0.5rem] uppercase ${cat === c.id ? 'bg-pink text-black' : 'bg-card-2'}`}
+            className={`font-pixel pixel-box-flat min-h-9 px-2 py-2 text-[0.5rem] uppercase transition-colors duration-200 ${cat === c.id ? 'bg-pink text-black' : 'bg-card-2'}`}
           >
             {c.label}
           </button>
         ))}
       </div>
-      <div className="grid max-h-64 grid-cols-5 gap-2 overflow-y-auto p-1" role="radiogroup" aria-label="Animal">
+      <div key={cat} className="stagger scroll-contain grid max-h-64 grid-cols-5 gap-2 overflow-y-auto p-1" role="radiogroup" aria-label="Animal">
         {items.map((a) => (
           <button
             key={a.id}
@@ -51,7 +53,7 @@ export function AvatarPicker({
             aria-label={a.label}
             title={a.label}
             onClick={() => onChange(a.id)}
-            className={`grid place-items-center p-1 ${value === a.id ? 'bg-ink' : 'hover:bg-pink-soft'}`}
+            className={`grid place-items-center p-1 transition-[background-color,scale] duration-200 active:scale-90 ${value === a.id ? 'bg-ink' : 'hover:bg-pink-soft'}`}
           >
             <Avatar id={a.id} bg={bg} size={48} mood="static" />
           </button>

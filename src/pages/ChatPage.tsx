@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { useChatMetas, useFriends, useMessages, useNow } from '../hooks/useData'
 import { dayKey, firebaseErrorMessage, formatClock } from '../lib/format'
+import { haptic } from '../lib/haptics'
 import { daysLeft, JOINT_MIN_OVERLAP, JOINT_STREAK_GAP_DAYS, jointStreak } from '../lib/joint'
 import { isUnread, liveActivity, pairId, type ChatMessage, type ChatMeta, type PublicProfile } from '../lib/types'
 import { deleteMessage, markChatRead, sendMessage } from '../services/data'
@@ -58,7 +59,7 @@ export function ChatPage() {
               </Link>
             </Empty>
           ) : (
-            <ul className="-mx-2 flex flex-col">
+            <ul className="stagger -mx-2 flex flex-col">
               {list.map((f) => {
                 const unread = isUnread(f.meta, me)
                 const active = f.otherId === friendId
@@ -66,7 +67,7 @@ export function ChatPage() {
                   <li key={f.id}>
                     <Link
                       to={`/chat/${f.otherId}`}
-                      className={`flex items-center gap-3 px-2 py-2 ${active ? 'bg-pink-soft' : 'hover:bg-card-2'}`}
+                      className={`flex min-h-14 items-center gap-3 px-2 py-2 transition-colors duration-200 active:bg-pink-soft ${active ? 'bg-pink-soft' : 'hover:bg-card-2'}`}
                     >
                       <Avatar id={f.other!.avatar} bg={f.other!.avatarBg} size={40} />
                       <div className="min-w-0 flex-1 leading-tight">
@@ -131,12 +132,18 @@ function Conversation({
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
+  const firstScroll = useRef(true)
   const live = liveActivity(friend.activity, now)
+  // Mensajes ya cargados al abrir: no se animan, solo los que llegan después
+  const [initialIds, setInitialIds] = useState<Set<string> | null>(null)
+  if (!loading && initialIds === null) setInitialIds(new Set(messages.map((m) => m.id)))
 
-  // Baja al último mensaje
+  // Baja al último mensaje (instantáneo al abrir, suave con mensajes nuevos)
   useEffect(() => {
     const el = scroller.current
-    if (el) el.scrollTop = el.scrollHeight
+    if (!el) return
+    el.scrollTo({ top: el.scrollHeight, behavior: firstScroll.current ? 'instant' : 'smooth' })
+    if (messages.length) firstScroll.current = false
   }, [messages.length])
 
   // Marca como leído al ver mensajes nuevos
@@ -147,6 +154,7 @@ function Conversation({
   async function onSend(e: FormEvent) {
     e.preventDefault()
     if (!text.trim() || sending) return
+    haptic('tap')
     setSending(true)
     const msg = text
     setText('')
@@ -168,10 +176,15 @@ function Conversation({
         : friend.status || `@${friend.username}`
 
   return (
-    <section className="pixel-box flex h-[calc(100dvh-14rem)] min-h-[420px] flex-col bg-card md:h-[calc(100dvh-11rem)]">
-      <header className="flex items-center gap-3 border-b-4 border-ink bg-pink px-3 py-2 text-black">
-        <button type="button" className="p-1 md:hidden" aria-label="Volver a los chats" onClick={() => navigate('/chat')}>
-          <ArrowLeft width={20} height={20} />
+    <section className="pixel-box max-md:animate-slide-in-right flex h-[calc(100dvh-8rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-[360px] flex-col bg-card md:h-[calc(100dvh-11rem)] md:min-h-[420px]">
+      <header className="flex items-center gap-2 border-b-4 border-ink bg-pink px-2 py-2 text-black md:gap-3 md:px-3">
+        <button
+          type="button"
+          className="-my-1 grid size-11 shrink-0 place-items-center transition-transform active:scale-90 md:hidden"
+          aria-label="Volver a los chats"
+          onClick={() => navigate('/chat')}
+        >
+          <ArrowLeft width={22} height={22} />
         </button>
         <Avatar id={friend.avatar} bg={friend.avatarBg} size={40} mood={live === 'focus' ? 'active' : live === 'break' ? 'break' : 'static'} />
         <div className="min-w-0 flex-1 leading-tight">
@@ -182,25 +195,27 @@ function Conversation({
       </header>
       <JointBanner meta={meta} friendName={friend.displayName} />
 
-      <div ref={scroller} className="flex-1 overflow-y-auto px-3 py-4" aria-live="polite">
+      <div ref={scroller} className="scroll-contain flex-1 overflow-y-auto px-3 py-4" aria-live="polite">
         {loading ? (
           <Spinner />
         ) : messages.length === 0 ? (
           <Empty icon={<Mail width={36} height={36} />}>¡Saluda a {friend.displayName}! 👋</Empty>
         ) : (
-          <MessageList messages={messages} me={me} onDelete={(id) => void deleteMessage(me, friend.id, id).catch((e) => toast(firebaseErrorMessage(e), 'error'))} />
+          <MessageList messages={messages} me={me} animateExcept={initialIds} onDelete={(id) => void deleteMessage(me, friend.id, id).catch((e) => toast(firebaseErrorMessage(e), 'error'))} />
         )}
       </div>
 
       <form onSubmit={onSend} className="flex items-stretch gap-2 border-t-4 border-ink bg-card-2 p-2">
+        {/* min-w-0 evita que el input empuje el botón fuera en pantallas chicas */}
         <input
-          className="pixel-input flex-1"
+          className="pixel-input min-w-0 flex-1"
           placeholder="Escribe un mensaje…"
           value={text}
           maxLength={1000}
           onChange={(e) => setText(e.target.value)}
           aria-label={`Mensaje para ${friend.displayName}`}
           autoComplete="off"
+          enterKeyHint="send"
         />
         <Button type="submit" disabled={!text.trim() || sending}>
           Enviar
@@ -210,7 +225,20 @@ function Conversation({
   )
 }
 
-function MessageList({ messages, me, onDelete }: { messages: ChatMessage[]; me: string; onDelete: (id: string) => void }) {
+function MessageList({
+  messages,
+  me,
+  onDelete,
+  animateExcept,
+}: {
+  messages: ChatMessage[]
+  me: string
+  onDelete: (id: string) => void
+  /** ids que no se animan (los que ya estaban al abrir) */
+  animateExcept: Set<string> | null
+}) {
+  // En táctil no hay hover: tocar un mensaje propio muestra el botón de borrar
+  const [selected, setSelected] = useState<string | null>(null)
   let lastDay = ''
   return (
     <ol className="flex flex-col gap-2">
@@ -220,6 +248,7 @@ function MessageList({ messages, me, onDelete }: { messages: ChatMessage[]; me: 
         const showDay = day !== lastDay
         lastDay = day
         const mine = m.from === me
+        const fresh = !!animateExcept && !animateExcept.has(m.id)
         const grouped = !showDay && messages[i - 1]?.from === m.from && messages[i - 1]?.type !== 'joint'
         const dayHeader = showDay && (
           <li className="my-2 text-center">
@@ -245,22 +274,33 @@ function MessageList({ messages, me, onDelete }: { messages: ChatMessage[]; me: 
         return (
           <Fragment key={m.id}>
             {dayHeader}
-            <li className={`group flex items-end gap-1 ${mine ? 'justify-end' : 'justify-start'} ${grouped ? '' : 'mt-1'}`}>
+            <li
+              className={`group flex items-end gap-1 ${mine ? 'justify-end' : 'justify-start'} ${grouped ? '' : 'mt-1'} ${
+                fresh ? (mine ? 'animate-msg-in-right origin-bottom-right' : 'animate-msg-in-left origin-bottom-left') : ''
+              }`}
+            >
               {mine && (
                 <button
                   type="button"
-                  onClick={() => onDelete(m.id)}
-                  className="text-muted hover:text-danger p-1 opacity-0 group-hover:opacity-100 focus:opacity-100"
+                  onClick={() => {
+                    haptic('warn')
+                    setSelected(null)
+                    onDelete(m.id)
+                  }}
+                  className={`hover:text-danger grid size-9 shrink-0 place-items-center transition-[opacity,scale,color] duration-200 group-hover:opacity-100 focus:opacity-100 ${
+                    selected === m.id ? 'text-danger scale-100 opacity-100' : 'text-muted pointer-coarse:pointer-events-none scale-75 opacity-0'
+                  }`}
                   aria-label="Borrar mensaje"
                   title="Borrar mensaje"
                 >
-                  <Close width={14} height={14} />
+                  <Close width={16} height={16} />
                 </button>
               )}
               <div
-                className={`pixel-box-flat max-w-[80%] px-3 py-1 text-xl leading-tight break-words whitespace-pre-wrap ${
+                onClick={mine ? () => setSelected((s) => (s === m.id ? null : m.id)) : undefined}
+                className={`pixel-box-flat max-w-[80%] px-3 py-1 text-xl leading-tight break-words whitespace-pre-wrap transition-transform duration-200 ${
                   mine ? 'bg-pink text-black' : 'bg-card-2 text-ink'
-                }`}
+                } ${selected === m.id ? 'scale-[0.97]' : ''}`}
               >
                 {m.text}
                 <span className={`ml-2 align-bottom text-sm ${mine ? 'text-black/60' : 'text-muted'}`}>{time(date)}</span>

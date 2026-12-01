@@ -18,7 +18,7 @@ export function StatsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Tile icon={<Clock width={20} height={20} />} label="Hoy" value={formatMinutes(stats.todayMinutes)} />
         <Tile icon={<Calendar width={20} height={20} />} label="Últimos 7 días" value={formatMinutes(stats.weekMinutes)} />
         <Tile icon={<Fire width={20} height={20} />} label="Racha" value={`${stats.streak} días`} />
@@ -33,13 +33,16 @@ export function StatsPage() {
         ) : (
           <>
             <div className="flex h-56 items-end gap-2 sm:gap-4" role="img" aria-label="Minutos de estudio por día">
-              {stats.last7.map((d) => {
+              {stats.last7.map((d, idx) => {
                 const filled = Math.round((d.minutes / max) * ROWS)
                 const goalRow = Math.round((settings.dailyGoalMin / max) * ROWS)
                 return (
                   <div key={d.key} className="flex h-full flex-1 flex-col items-center gap-1">
                     <span className="font-pixel text-[0.45rem] sm:text-[0.55rem]">{d.minutes ? formatMinutes(d.minutes) : ''}</span>
-                    <div className="flex w-full flex-1 flex-col-reverse gap-[3px]">
+                    <div
+                      className="animate-grow-up flex w-full flex-1 origin-bottom flex-col-reverse gap-[3px]"
+                      style={{ animationDelay: `${120 + idx * 60}ms` }}
+                    >
                       {Array.from({ length: ROWS }, (_, i) => (
                         <div
                           key={i}
@@ -90,7 +93,7 @@ function Tile({ icon, label, value }: { icon: ReactNode; label: string; value: s
         {icon}
         {label}
       </div>
-      <div className="font-pixel mt-2 text-sm">{value}</div>
+      <div className="font-pixel mt-2 text-xs sm:text-sm">{value}</div>
     </div>
   )
 }

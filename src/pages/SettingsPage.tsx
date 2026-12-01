@@ -1,7 +1,7 @@
 import { sendEmailVerification } from 'firebase/auth'
 import { ProfileForm } from '../components/ProfileForm'
 import { Button, Card, NumberStepper, Toggle } from '../components/ui/Pixel'
-import { Bell, Clock, Crown, Keyboard, User, Volume3 } from '../components/ui/icons'
+import { Bell, Clock, Crown, Keyboard, Logout, User, Volume3 } from '../components/ui/icons'
 import { useAuth } from '../context/AuthContext'
 import { useSettings } from '../context/SettingsContext'
 import { useToast } from '../context/ToastContext'
@@ -20,7 +20,7 @@ const SHORTCUTS = [
 
 export function SettingsPage() {
   const { settings, update } = useSettings()
-  const { user, adminPendingVerification, refreshUser } = useAuth()
+  const { user, adminPendingVerification, refreshUser, logout } = useAuth()
   const toast = useToast()
   const permission = notificationsSupported() ? Notification.permission : 'denied'
 
@@ -37,7 +37,7 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="stagger grid gap-6 lg:grid-cols-2">
       <Card title="Temporizador" icon={<Clock width={16} height={16} />}>
         <NumberStepper label="Foco" suffix="min" value={settings.focusMin} min={1} max={180} onChange={(v) => update({ focusMin: v })} />
         <NumberStepper label="Descanso corto" suffix="min" value={settings.shortMin} min={1} max={60} onChange={(v) => update({ shortMin: v })} />
@@ -61,7 +61,7 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      <div className="flex flex-col gap-6">
+      <div className="stagger flex flex-col gap-6">
         <Card title="Sonido y avisos" icon={<Volume3 width={16} height={16} />}>
           <Toggle label="Sonido al terminar" checked={settings.sound} onChange={(v) => update({ sound: v })} />
           <Toggle label="Tic-tac" description="Un clic suave cada segundo" checked={settings.tick} onChange={(v) => update({ tick: v })} />
@@ -74,7 +74,7 @@ export function SettingsPage() {
               step={0.05}
               value={settings.volume}
               onChange={(e) => update({ volume: Number(e.target.value) })}
-              className="accent-pink-deep w-40"
+              className="accent-pink-deep w-40 pointer-coarse:h-8 pointer-coarse:w-44"
             />
           </label>
           <Button
@@ -104,6 +104,10 @@ export function SettingsPage() {
         <Card title="Perfil" icon={<User width={16} height={16} />}>
 <ProfileForm />
           <p className="text-muted mt-3 text-lg">Correo: {user?.email}</p>
+          {/* En móvil el botón de salir vive aquí (la cabecera queda más limpia) */}
+          <Button variant="ghost" size="sm" className="mt-3 md:hidden" onClick={() => void logout()}>
+            <Logout width={14} height={14} /> Cerrar sesión
+          </Button>
 
           {adminPendingVerification && (
             <div className="mt-4 bg-butter p-3 text-black">
@@ -131,7 +135,8 @@ export function SettingsPage() {
           )}
         </Card>
 
-        <Card title="Atajos" icon={<Keyboard width={16} height={16} />}>
+        {/* Los atajos de teclado no aplican en pantallas táctiles */}
+        <Card title="Atajos" icon={<Keyboard width={16} height={16} />} className="pointer-coarse:hidden">
           <ul className="grid gap-2">
             {SHORTCUTS.map(([k, d]) => (
               <li key={k} className="flex items-center justify-between gap-2 text-xl">

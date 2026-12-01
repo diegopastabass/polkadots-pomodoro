@@ -66,35 +66,38 @@ export function FriendsPage() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="flex min-w-0 flex-col gap-6">
+      <div className="stagger flex min-w-0 flex-col gap-6">
         <Card title="Mis amigos" icon={<Users width={16} height={16} />} action={<span className="font-pixel text-[0.5rem]">{friends.length}</span>}>
           {loading ? (
             <Spinner />
           ) : friends.length === 0 ? (
             <Empty icon={<Users width={36} height={36} />}>Aún no tienes amigos. ¡Busca a alguien por su @usuario!</Empty>
           ) : (
-            <ul className="divide-y-4 divide-dotted divide-ink/15">
+            <ul className="stagger divide-y-4 divide-dotted divide-ink/15">
               {sortedFriends.map((f) =>
                 f.other ? (
-                  <li key={f.id} className="flex flex-wrap items-center gap-2">
+                  <li key={f.id} className="flex flex-col pb-2 sm:flex-row sm:items-center sm:gap-2 sm:pb-0">
+                    {/* En móvil: datos arriba y acciones debajo, alineadas con el nombre */}
                     <div className="min-w-0 flex-1">
                       <ActivityRow profile={f.other} now={now} as="div" />
                     </div>
-                    <span className="text-muted hidden text-lg sm:inline">@{f.other.username}</span>
-                    <Link to={`/chat/${f.otherId}`} className="pixel-btn bg-card-2 text-ink !px-2 !py-2 !text-[0.6rem]">
-                      <Mail width={14} height={14} /> Chat
-                    </Link>
-                    <Button size="sm" variant="butter" onClick={() => setGiftTo(f.otherId)}>
-                      <Gift width={14} height={14} /> Regalar
-                    </Button>
-                    <button
-                      type="button"
-                      className="text-muted hover:text-danger p-2"
+                    <div className="flex items-center gap-2 pl-14 sm:pl-0">
+                      <span className="text-muted hidden text-lg xl:inline">@{f.other.username}</span>
+                      <Link to={`/chat/${f.otherId}`} className="pixel-btn bg-card-2 text-ink !px-2 !py-2 !text-[0.6rem]">
+                        <Mail width={14} height={14} /> Chat
+                      </Link>
+                      <Button size="sm" variant="butter" onClick={() => setGiftTo(f.otherId)}>
+                        <Gift width={14} height={14} /> Regalar
+                      </Button>
+                      <button
+                        type="button"
+                        className="text-muted hover:text-danger active:text-danger ml-auto grid size-11 place-items-center transition-colors sm:ml-0"
                       aria-label={`Eliminar a ${f.other.displayName}`}
-                      onClick={() => setRemoving({ id: f.id, name: f.other!.displayName })}
-                    >
-                      <Trash width={18} height={18} />
-                    </button>
+                        onClick={() => setRemoving({ id: f.id, name: f.other!.displayName })}
+                      >
+                        <Trash width={18} height={18} />
+                      </button>
+                    </div>
                   </li>
                 ) : (
                   <li key={f.id} className="py-2">
@@ -107,7 +110,7 @@ export function FriendsPage() {
         </Card>
       </div>
 
-      <aside className="flex flex-col gap-6">
+      <aside className="stagger flex flex-col gap-6">
         <Card title="Buscar" icon={<User width={16} height={16} />} tone="pink">
           <form onSubmit={onSearch} className="flex items-stretch gap-2">
             <div className="flex flex-1 items-center">
@@ -115,6 +118,7 @@ export function FriendsPage() {
               <input
                 className="pixel-input flex-1"
                 placeholder="usuario"
+                enterKeyHint="search"
                 value={query}
                 autoCapitalize="none"
                 spellCheck={false}
@@ -131,7 +135,7 @@ export function FriendsPage() {
           </form>
           {result === 'none' && <p className="text-muted mt-3 text-xl">No existe nadie con ese @usuario.</p>}
           {result && result !== 'none' && (
-            <div className="pixel-box-flat mt-4 flex items-center gap-3 bg-card p-3">
+            <div className="pixel-box-flat animate-rise mt-4 flex items-center gap-3 bg-card p-3">
               <Avatar id={result.avatar} bg={result.avatarBg} size={48} />
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="truncate text-xl">{result.displayName}</div>
@@ -153,7 +157,7 @@ export function FriendsPage() {
           ) : (
             <ul className="flex flex-col gap-3">
               {incoming.map((f) => (
-                <li key={f.id} className="flex items-center gap-3">
+                <li key={f.id} className="animate-item-in flex items-center gap-3">
                   <Avatar id={f.other?.avatar} bg={f.other?.avatarBg} size={40} />
                   <div className="min-w-0 flex-1 leading-tight">
                     <div className="truncate text-xl">{f.other?.displayName ?? '…'}</div>

@@ -87,6 +87,8 @@ interface PomodoroApi {
   activeTaskTitle: string | null
   /** Minutos de foco corridos en la fase actual (para avisar antes de perderlos) */
   focusElapsedMin: number
+  /** Pomodoros de foco completados por tiempo en esta sesión (para celebrar) */
+  completions: number
   start: () => void
   pause: () => void
   toggle: () => void
@@ -109,6 +111,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
 
   const [state, setState] = useState<TimerState>(() => initialState(storageKey, settings))
   const [now, setNow] = useState(() => Date.now())
+  const [completions, setCompletions] = useState(0)
   const stateRef = useRef(state)
   const settingsRef = useRef(settings)
   const finishingRef = useRef<number | null>(null)
@@ -195,6 +198,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
       }
 
       if (natural) {
+        if (s.mode === 'focus') setCompletions((c) => c + 1)
         if (cfg.sound) playMelody(s.mode === 'focus' ? 'focusEnd' : 'breakEnd', cfg.volume)
         const title = s.mode === 'focus' ? '¡Pomodoro completado!' : '¡Se acabó el descanso!'
         const body =
@@ -318,6 +322,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
       activeTaskId: state.activeTaskId,
       activeTaskTitle: state.activeTaskTitle,
       focusElapsedMin: state.mode === 'focus' ? Math.floor(runMs / 60_000) : 0,
+      completions,
       start,
       pause,
       toggle,
@@ -326,7 +331,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
       switchMode,
       setActiveTask,
     }),
-    [state, remainingMs, runMs, start, pause, toggle, reset, skip, switchMode, setActiveTask],
+    [state, remainingMs, runMs, completions, start, pause, toggle, reset, skip, switchMode, setActiveTask],
   )
 
   return <PomodoroContext.Provider value={api}>{children}</PomodoroContext.Provider>

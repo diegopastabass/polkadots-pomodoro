@@ -80,7 +80,7 @@ export function Leaderboard() {
               type="button"
               onClick={() => setPeriod(p.id)}
               aria-pressed={period === p.id}
-              className={`font-pixel px-2 py-1 text-[0.5rem] uppercase ${period === p.id ? 'bg-ink text-card' : 'hover:bg-black/10'}`}
+              className={`font-pixel min-h-9 px-2 py-2 text-[0.5rem] uppercase transition-colors duration-200 ${period === p.id ? 'bg-ink text-card' : 'hover:bg-black/10 active:bg-black/15'}`}
             >
               {p.label}
             </button>
@@ -93,14 +93,18 @@ export function Leaderboard() {
       ) : (
         <>
           {/* Podio */}
-          <div className="flex items-end justify-center gap-2 sm:gap-6" aria-label="Podio">
+          <div key={period} className="flex items-end justify-center gap-2 sm:gap-6" aria-label="Podio">
             {podium.map((e, i) => {
               const place = i === 1 ? 1 : i === 0 ? 2 : 3
               if (!e) return <div key={place} className="w-24 sm:w-32" />
               const first = e.rank === 1 && e.minutes > 0
               const height = place === 1 ? 'h-24' : place === 2 ? 'h-16' : 'h-10'
               return (
-                <div key={e.profile.id} className={`flex w-24 flex-col items-center sm:w-32 ${first ? 'pt-6' : ''}`}>
+                <div
+                  key={e.profile.id}
+                  className={`animate-rise flex w-24 flex-col items-center sm:w-32 ${first ? 'pt-6' : ''}`}
+                  style={{ animationDelay: `${place === 1 ? 280 : place === 2 ? 140 : 0}ms` }}
+                >
                   <Avatar
                     id={e.profile.avatar} bg={e.profile.avatarBg}
                     size={place === 1 ? 72 : 56}
@@ -114,7 +118,8 @@ export function Leaderboard() {
                   </div>
                   <div className="font-pixel text-pink-deep mt-1 text-[0.55rem]">{formatMinutes(e.minutes)}</div>
                   <div
-                    className={`pixel-box-flat mt-2 grid w-full place-items-center ${height} ${
+                    style={{ animationDelay: `${place === 1 ? 360 : place === 2 ? 220 : 80}ms` }}
+                    className={`pixel-box-flat animate-grow-up mt-2 grid w-full origin-bottom place-items-center ${height} ${
                       place === 1 ? 'bg-butter' : place === 2 ? 'bg-pink-soft' : 'bg-lilac'
                     } text-black`}
                   >
@@ -126,7 +131,7 @@ export function Leaderboard() {
           </div>
 
           {rest.length > 0 && (
-            <ol className="mt-6 divide-y-4 divide-dotted divide-ink/15">
+            <ol key={period} className="stagger mt-6 divide-y-4 divide-dotted divide-ink/15">
               {rest.map((e) => (
                 <li key={e.profile.id} className="flex items-center gap-3 py-2">
                   <span className="font-pixel w-8 text-center text-[0.65rem]">{e.rank}</span>
@@ -137,7 +142,10 @@ export function Leaderboard() {
                   </span>
                   <div className="hidden w-32 sm:block">
                     <div className="h-3 bg-card-2">
-                      <div className="h-3 bg-pink" style={{ width: `${leader ? (e.minutes / leader) * 100 : 0}%` }} />
+                      <div
+                        className="h-3 bg-pink transition-[width] duration-700 ease-[var(--ease-out-soft)]"
+                        style={{ width: `${leader ? (e.minutes / leader) * 100 : 0}%` }}
+                      />
                     </div>
                   </div>
                   <span className="font-pixel w-16 text-right text-[0.55rem]">{formatMinutes(e.minutes)}</span>

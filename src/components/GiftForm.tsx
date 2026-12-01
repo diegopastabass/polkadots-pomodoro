@@ -13,7 +13,7 @@ export function GiftForm({
   friends,
   initialFriendId,
   gift,
-  onClose,
+  onClose: onClosed,
 }: {
   friends: PublicProfile[]
   initialFriendId?: string
@@ -34,6 +34,12 @@ export function GiftForm({
   const [mins, setMins] = useState(initialCost % 60)
   const [icon, setIcon] = useState(gift?.icon ?? 'gift')
   const [busy, setBusy] = useState(false)
+  // El padre desmonta el formulario al cerrar: primero se anima la salida del modal
+  const [open, setOpen] = useState(true)
+  function onClose() {
+    setOpen(false)
+    setTimeout(onClosed, 220)
+  }
 
   const cost = hours * 60 + mins
   const tooMuch = cost > max
@@ -63,7 +69,7 @@ export function GiftForm({
 
   return (
     <Modal
-      open
+      open={open}
       onClose={onClose}
       title={gift ? 'Editar regalo' : 'Enviar regalo'}
       footer={
@@ -124,6 +130,7 @@ export function GiftForm({
                 value={hours}
                 onChange={(e) => setHours(Math.max(0, Number(e.target.value) || 0))}
                 aria-label="Horas"
+                inputMode="numeric"
               />
               <span className="text-xl">h</span>
               <input
@@ -134,6 +141,7 @@ export function GiftForm({
                 value={mins}
                 onChange={(e) => setMins(Math.min(59, Math.max(0, Number(e.target.value) || 0)))}
                 aria-label="Minutos"
+                inputMode="numeric"
               />
               <span className="text-xl">min</span>
             </div>
@@ -144,7 +152,7 @@ export function GiftForm({
             )}
           </Field>
           <Field label="Ícono">
-            <div className="grid grid-cols-8 gap-1">
+            <div className="grid grid-cols-6 gap-2 sm:grid-cols-8 sm:gap-1">
               {Object.entries(VOUCHER_ICONS).map(([key, { label, Icon }]) => (
                 <button
                   key={key}
@@ -153,7 +161,7 @@ export function GiftForm({
                   aria-label={label}
                   aria-pressed={icon === key}
                   onClick={() => setIcon(key)}
-                  className={`pixel-box-flat grid aspect-square place-items-center ${icon === key ? 'bg-pink text-black' : 'bg-card-2'}`}
+                  className={`pixel-box-flat grid aspect-square place-items-center transition-[background-color,scale] duration-200 active:scale-90 ${icon === key ? 'bg-pink text-black' : 'bg-card-2'}`}
                 >
                   <Icon width={22} height={22} />
                 </button>

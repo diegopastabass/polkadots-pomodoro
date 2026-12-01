@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev:emu", "--", "--port", "5173", "--strictPort"],
       "port": 5173
+    },
+    {
+      "name": "emulators",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["JAVA_HOME=/usr/lib/jvm/java-21-openjdk", "PATH=/usr/lib/jvm/java-21-openjdk/bin:/usr/bin:/bin:/usr/local/bin", "npm", "run", "emulators"],
+      "port": 4000
     }
   ]
 }

@@ -31,23 +31,29 @@ export function GiftsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Summary label="Saldo disponible" value={formatMinutes(balance)} hint="Para canjear y como tope de lo que regalas" highlight />
+      <div className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <Summary
+          label="Saldo disponible"
+          value={formatMinutes(balance)}
+          hint="Para canjear y como tope de lo que regalas"
+          highlight
+          className="col-span-2 sm:col-span-1"
+        />
         <Summary label="Estudiado en total" value={formatMinutes(total)} />
         <Summary label="Gastado en regalos" value={formatMinutes(spent)} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant={tab === 'received' ? 'pink' : 'white'} onClick={() => setTab('received')}>
+        <Button variant={tab === 'received' ? 'pink' : 'white'} onClick={() => setTab('received')} className="flex-1 sm:flex-none">
           <Gift width={16} height={16} /> Recibidos
         </Button>
-        <Button variant={tab === 'sent' ? 'pink' : 'white'} onClick={() => setTab('sent')}>
+        <Button variant={tab === 'sent' ? 'pink' : 'white'} onClick={() => setTab('sent')} className="flex-1 sm:flex-none">
           <Mail width={16} height={16} /> Enviados
-          {toDeliver > 0 && <span className="bg-ink px-1 text-card">{toDeliver}</span>}
+          {toDeliver > 0 && <span className="animate-pop bg-ink px-1 text-card">{toDeliver}</span>}
         </Button>
         <Button
           variant="butter"
-          className="ml-auto"
+          className="w-[calc(100%-8px)] sm:ml-auto sm:w-auto"
           onClick={() => setComposer({})}
           disabled={friendProfiles.length === 0}
           title={friendProfiles.length === 0 ? 'Primero agrega amigos' : undefined}
@@ -66,7 +72,9 @@ export function GiftsPage() {
         </p>
       )}
 
-      {tab === 'received' ? <Received balance={balance} /> : <Sent gifts={sent} onEdit={(gift) => setComposer({ gift })} />}
+      <div key={tab} className="stagger flex flex-col gap-6">
+        {tab === 'received' ? <Received balance={balance} /> : <Sent gifts={sent} onEdit={(gift) => setComposer({ gift })} />}
+      </div>
 
       {composer && <GiftForm friends={friendProfiles} gift={composer.gift} onClose={() => setComposer(null)} />}
     </div>
@@ -112,7 +120,7 @@ function Received({ balance }: { balance: number }) {
         ) : available.length === 0 ? (
           <Empty icon={<Gift width={40} height={40} />}>Todavía no te han enviado regalos.</Empty>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="stagger grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {available.map((v) => {
               const canRedeem = balance >= v.cost
               return (
@@ -137,7 +145,7 @@ function Received({ balance }: { balance: number }) {
         {history.length === 0 ? (
           <Empty>Todavía no has canjeado regalos.</Empty>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="stagger grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {history.map((v) => (
               <VoucherCard key={v.id} voucher={v} />
             ))}
@@ -201,7 +209,7 @@ function Sent({ gifts, onEdit }: { gifts: Voucher[]; onEdit: (v: Voucher) => voi
       {sorted.length === 0 ? (
         <Empty icon={<Mail width={40} height={40} />}>Aún no has enviado regalos. ¡Motiva a un amigo!</Empty>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="stagger grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {sorted.map((v) => (
             <VoucherCard
               key={v.id}
@@ -257,11 +265,23 @@ function Sent({ gifts, onEdit }: { gifts: Voucher[]; onEdit: (v: Voucher) => voi
   )
 }
 
-function Summary({ label, value, hint, highlight }: { label: string; value: string; hint?: string; highlight?: boolean }) {
+function Summary({
+  label,
+  value,
+  hint,
+  highlight,
+  className = '',
+}: {
+  label: string
+  value: string
+  hint?: string
+  highlight?: boolean
+  className?: string
+}) {
   return (
-    <div className={`pixel-box px-4 py-3 ${highlight ? 'bg-pink text-black' : 'bg-card'}`} title={hint}>
+    <div className={`pixel-box px-4 py-3 ${highlight ? 'bg-pink text-black' : 'bg-card'} ${className}`} title={hint}>
       <div className={`text-lg leading-none ${highlight ? '' : 'text-muted'}`}>{label}</div>
-      <div className="font-pixel mt-2 text-base">{value}</div>
+      <div key={value} className={`font-pixel animate-tick mt-2 ${highlight ? 'text-base' : 'text-sm sm:text-base'}`}>{value}</div>
     </div>
   )
 }
