@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { avatarBgClass, avatarDef, pixelatedAvatar, pixelatedGlasses } from '../lib/avatars'
+import { avatarBgClass, avatarDef, pixelatedAvatar, pixelatedNerdBadge } from '../lib/avatars'
 
 export type AvatarMood = 'active' | 'break' | 'idle' | 'static'
 
@@ -10,7 +10,7 @@ export function Avatar({
   mood = 'static',
   className = '',
   label,
-  glasses = false,
+  nerd = false,
   bg,
 }: {
   id: string | null | undefined
@@ -20,8 +20,8 @@ export function Avatar({
   mood?: AvatarMood
   className?: string
   label?: string
-  /** Lentes de pasta (primer lugar del ranking) */
-  glasses?: boolean
+  /** Distintivo ☝️🤓 en la esquina (primer lugar del ranking) */
+  nerd?: boolean
 }) {
   const def = avatarDef(id)
   const [src, setSrc] = useState<{ id: string; url: string } | null>(null)
@@ -36,17 +36,17 @@ export function Avatar({
     }
   }, [def.id])
 
-  const [glassesUrl, setGlassesUrl] = useState<string | null>(null)
+  const [badge, setBadge] = useState<[string, string] | null>(null)
   useEffect(() => {
-    if (!glasses) return
+    if (!nerd) return
     let alive = true
-    pixelatedGlasses()
-      .then((url) => alive && setGlassesUrl(url))
+    pixelatedNerdBadge()
+      .then((urls) => alive && setBadge(urls))
       .catch(() => undefined)
     return () => {
       alive = false
     }
-  }, [glasses])
+  }, [nerd])
 
   const idle = mood === 'idle'
   const url = src?.id === def.id ? src.url : null
@@ -66,14 +66,23 @@ export function Avatar({
           }`}
         >
           <img src={url} alt="" draggable={false} className="h-full w-full select-none [image-rendering:pixelated]" />
-          {glasses && glassesUrl && (
+        </span>
+      )}
+      {nerd && badge && (
+        <span
+          className="pixel-box-flat absolute -top-[30%] -left-[30%] flex items-end bg-card px-[2px]"
+          style={{ height: size * 0.42 }}
+          aria-hidden
+        >
+          {badge.map((b, i) => (
             <img
-              src={glassesUrl}
+              key={i}
+              src={b}
               alt=""
               draggable={false}
-              className="absolute top-[8%] left-0 h-full w-full select-none [image-rendering:pixelated]"
+              className={`h-full select-none [image-rendering:pixelated] ${i === 0 ? 'animate-wag origin-bottom' : ''}`}
             />
-          )}
+          ))}
         </span>
       )}
       {idle && (

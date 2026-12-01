@@ -1,5 +1,6 @@
 // Avatares de animales: emoji de Noto (Google, Apache-2.0) pixelados en el navegador
-import glassesUrl from '../assets/glasses.svg?url'
+import nerdUrl from '../assets/badge/nerd.svg?url'
+import pointUrl from '../assets/badge/point.svg?url'
 
 const urls = import.meta.glob('../assets/avatars/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<
   string,
@@ -144,36 +145,20 @@ const hardAlpha: PixelFilter = (d) => {
   for (let i = 3; i < d.length; i += 4) d[i] = d[i] < 110 ? 0 : 255
 }
 
-/** Lentes de pasta: marco negro opaco y cristal con un leve brillo */
-const thickFrames: PixelFilter = (d) => {
-  for (let i = 0; i < d.length; i += 4) {
-    const lum = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]
-    if (d[i + 3] < 60) {
-      d[i + 3] = 0
-    } else if (lum < 110) {
-      d[i] = d[i + 1] = d[i + 2] = 17
-      d[i + 3] = 255
-    } else {
-      d[i] = d[i + 1] = d[i + 2] = 255
-      d[i + 3] = 70
-    }
-  }
-}
-
-function pixelate(key: string, url: string, filter: PixelFilter): Promise<string> {
+function pixelate(key: string, url: string, filter: PixelFilter, res = RES): Promise<string> {
   let p = cache.get(key)
   if (!p) {
     p = new Promise<string>((resolve, reject) => {
       const img = new Image()
       img.onload = () => {
         const canvas = document.createElement('canvas')
-        canvas.width = RES
-        canvas.height = RES
+        canvas.width = res
+        canvas.height = res
         const ctx = canvas.getContext('2d')
         if (!ctx) return resolve(img.src)
-        ctx.drawImage(img, 0, 0, RES, RES)
-        const data = ctx.getImageData(0, 0, RES, RES)
-        filter(data.data, RES, RES)
+        ctx.drawImage(img, 0, 0, res, res)
+        const data = ctx.getImageData(0, 0, res, res)
+        filter(data.data, res, res)
         ctx.putImageData(data, 0, 0)
         resolve(canvas.toDataURL('image/png'))
       }
@@ -194,6 +179,7 @@ export function pixelatedAvatar(id: string): Promise<string> {
   return pixelate(key, avatarUrl(key), hardAlpha)
 }
 
-export function pixelatedGlasses(): Promise<string> {
-  return pixelate('__glasses', glassesUrl, thickFrames)
+/** Distintivo ☝️🤓 del primer lugar, pixelado a 14 px para que el pixel se vea como el del avatar */
+export function pixelatedNerdBadge(): Promise<[string, string]> {
+  return Promise.all([pixelate('__point', pointUrl, hardAlpha, 14), pixelate('__nerd', nerdUrl, hardAlpha, 14)])
 }

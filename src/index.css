@@ -69,6 +69,7 @@
   --animate-hop: hop 0.9s steps(2) infinite;
   --animate-sway: sway 2s steps(2) infinite;
   --animate-zzz: zzz 2.4s steps(4) infinite;
+  --animate-wag: wag 1.2s steps(2) infinite;
 }
 
 @keyframes pop {
@@ -85,6 +86,10 @@
 @keyframes sway {
   0%, 100% { transform: rotate(-6deg); }
   50% { transform: rotate(6deg); }
+}
+@keyframes wag {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(10deg); }
 }
 @keyframes zzz {
   0% { transform: translate(0, 0); opacity: 0; }

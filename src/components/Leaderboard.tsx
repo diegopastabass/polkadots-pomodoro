@@ -6,7 +6,7 @@ import { formatMinutes } from '../lib/format'
 import type { PublicProfile } from '../lib/types'
 import { Avatar } from './Avatar'
 import { Card, Spinner } from './ui/Pixel'
-import { Crown, Trophy } from './ui/icons'
+import { Trophy } from './ui/icons'
 
 type Period = 'today' | 'week' | 'month'
 
@@ -32,7 +32,7 @@ interface Entry {
   you: boolean
 }
 
-/** Ranking de minutos estudiados entre amigos. El primer lugar lleva lentes de pasta. */
+/** Ranking de minutos estudiados entre amigos. El primer lugar lleva el distintivo ☝️🤓. */
 export function Leaderboard() {
   const { user, publicProfile } = useAuth()
   const { friends } = useFriends(user?.uid)
@@ -100,14 +100,13 @@ export function Leaderboard() {
               const first = e.rank === 1 && e.minutes > 0
               const height = place === 1 ? 'h-24' : place === 2 ? 'h-16' : 'h-10'
               return (
-                <div key={e.profile.id} className="flex w-24 flex-col items-center sm:w-32">
-                  {first && <Crown width={22} height={22} className="animate-float text-pink-deep" aria-label="Primer lugar" />}
+                <div key={e.profile.id} className={`flex w-24 flex-col items-center sm:w-32 ${first ? 'pt-6' : ''}`}>
                   <Avatar
                     id={e.profile.avatar} bg={e.profile.avatarBg}
                     size={place === 1 ? 72 : 56}
-                    glasses={first}
+                    nerd={first}
                     mood={first ? 'active' : e.minutes > 0 ? 'static' : 'idle'}
-                    label={`${e.profile.displayName}${first ? ' con lentes de pasta' : ''}`}
+                    label={`${e.profile.displayName}${first ? ' ☝️🤓 primer lugar' : ''}`}
                   />
                   <div className="mt-2 w-full truncate text-center text-lg leading-none">
                     {e.profile.displayName}
@@ -147,20 +146,20 @@ export function Leaderboard() {
             </ol>
           )}
 
-          <p className="text-muted mt-4 text-center text-lg">
-            {friends.length === 0 ? (
-              <>
-                Aún no tienes amigos para competir.{' '}
-                <Link to="/amigos" className="text-pink-deep underline">
-                  Busca a alguien
-                </Link>
-              </>
-            ) : leader === 0 ? (
-              'Nadie ha estudiado en este periodo. ¡El primero en hacerlo se lleva los lentes!'
-            ) : (
-              'El primer lugar luce lentes de pasta 🤓'
-            )}
-          </p>
+          {(friends.length === 0 || leader === 0) && (
+            <p className="text-muted mt-4 text-center text-lg">
+              {friends.length === 0 ? (
+                <>
+                  Aún no tienes amigos para competir.{' '}
+                  <Link to="/amigos" className="text-pink-deep underline">
+                    Busca a alguien
+                  </Link>
+                </>
+              ) : (
+                'Nadie ha estudiado en este periodo.'
+              )}
+            </p>
+          )}
         </>
       )}
     </Card>

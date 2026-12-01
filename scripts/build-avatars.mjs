@@ -1,4 +1,4 @@
-// Extrae emoji de Noto (Google, Apache-2.0) a src/assets/avatars/ y los lentes a src/assets/glasses.svg.
+// Extrae emoji de Noto (Google, Apache-2.0) a src/assets/avatars/ y el distintivo ☝️🤓 a src/assets/badge/.
 // Ejecutar al cambiar la lista:  node scripts/build-avatars.mjs
 // La lista con nombres y categorías vive en src/lib/avatars.ts; aquí solo los ids.
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -37,9 +37,12 @@ const out = new URL('../src/assets/avatars/', import.meta.url)
 mkdirSync(out, { recursive: true })
 for (const f of readdirSync(out)) if (f.endsWith('.svg')) rmSync(new URL(f, out))
 for (const name of AVATARS) writeFileSync(new URL(`${name}.svg`, out), svgFor(name))
-writeFileSync(new URL('../src/assets/glasses.svg', import.meta.url), svgFor('glasses'))
+const badge = new URL('../src/assets/badge/', import.meta.url)
+mkdirSync(badge, { recursive: true })
+writeFileSync(new URL('point.svg', badge), svgFor('index-pointing-up'))
+writeFileSync(new URL('nerd.svg', badge), svgFor('nerd-face'))
 writeFileSync(
   new URL('LICENSE.txt', out),
   'Emoji de Noto Emoji (Google) — Apache License 2.0\nhttps://github.com/googlefonts/noto-emoji\n',
 )
-console.log(`✓ ${AVATARS.length} avatares + lentes`)
+console.log(`✓ ${AVATARS.length} avatares + distintivo ☝️🤓`)

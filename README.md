@@ -9,7 +9,7 @@ Temporizador pomodoro pixel art (React + Tailwind v4 + Firebase) con amigos que 
 - **Estados**: cada uno puede escribir un texto breve (hasta 80 caracteres), que aparece como globo en la actividad. El tuyo se edita tocándolo.
 - **Chat**: conversación simple entre amigos, en tiempo real, con aviso de mensajes sin leer. Cada uno puede borrar sus propios mensajes.
 - **Estudio en conjunto**: si tus sesiones de foco y las de un amigo se solapan al menos 10 minutos el mismo día, se publica una felicitación automática en su chat. Los días se acumulan como una racha que no exige estudiar a diario: sigue viva mientras el siguiente estudio en conjunto llegue dentro de 7 días. Se muestra como 🔥 N en el chat, junto con el total.
-- **Ranking**: en Stats compites con tus amigos por minutos estudiados hoy, esta semana (desde el lunes) o este mes. Hay podio para los tres primeros, y el primer lugar luce corona y **lentes de pasta**. Se calcula a partir de las sesiones ya validadas por las reglas, así que no se puede inflar.
+- **Ranking**: en Stats compites con tus amigos por minutos estudiados hoy, esta semana (desde el lunes) o este mes. Hay podio para los tres primeros, y el primer lugar lleva el distintivo **☝️🤓** en la esquina de su avatar. Se calcula a partir de las sesiones ya validadas por las reglas, así que no se puede inflar.
 - **Regalos**: le envías a un amigo algo (“Helado doble”) que podrá canjear cuando estudie X tiempo. Su progreso se ve como objetivo en el timer.
 - **Moderación** (`diego.vilches@mayor.cl`, con correo verificado): ve todos los regalos y usuarios, elimina o revierte regalos, revisa la actividad y bonifica o descuenta tiempo.
 
@@ -72,7 +72,7 @@ En el emulador, para tener una cuenta de moderación, crea `diego.vilches@mayor.
 
 ## Avatares
 
-Son los emoji de animales de [Noto Emoji](https://github.com/googlefonts/noto-emoji) (Google, Apache-2.0), guardados en `src/assets/avatars/`. En el navegador se rasterizan a 20×20 px y se escalan con `image-rendering: pixelated` para el look pixel art. Los lentes de pasta del primer lugar son el emoji 👓 de Noto, procesado igual: el marco queda negro y el cristal casi transparente.
+Son los emoji de animales de [Noto Emoji](https://github.com/googlefonts/noto-emoji) (Google, Apache-2.0), guardados en `src/assets/avatars/`. En el navegador se rasterizan a 20×20 px y se escalan con `image-rendering: pixelated` para el look pixel art. El distintivo ☝️🤓 del primer lugar del ranking también son emoji de Noto (`src/assets/badge/`), pixelados igual.
 
 Para agregar o quitar animales, edita la lista en `scripts/build-avatars.mjs` (ids de Noto) y en `src/lib/avatars.ts` (nombre y categoría), y ejecuta `node scripts/build-avatars.mjs`. No cambies los ids existentes, porque los perfiles guardan el id.
 
