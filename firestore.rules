@@ -1,0 +1,404 @@
+rules_version = '2';
+
+// ─────────────────────────────────────────────────────────────────────────
+//  Polkadots Pomodoro · reglas de seguridad
+//
+//  users/{uid}                 perfil privado + saldo de minutos
+//  users/{uid}/sessions/{sid}  sesiones de foco completadas
+//  users/{uid}/tasks/{tid}     tareas del usuario
+//  profiles/{uid}              perfil público (@usuario, nombre)
+//  usernames/{username}        registro de @usuarios únicos → uid
+//  friendships/{a_b}           solicitud / amistad entre a y b (a < b)
+//  vouchers/{vid}              regalos entre amigos
+//
+//  El saldo (totalMinutes / spentMinutes) solo puede cambiar junto a la
+//  creación de una sesión o el canje de un regalo en el MISMO batch; las
+//  reglas verifican ambos lados con get()/getAfter(). Una sesión de N minutos
+//  solo se acepta si pasaron al menos N minutos (hora del servidor) desde la
+//  anterior, así el tiempo no se puede inflar.
+//
+//  Un regalo solo se puede enviar a un amigo y su costo no puede superar el
+//  saldo disponible de quien lo envía (el saldo no se descuenta al enviar).
+// ─────────────────────────────────────────────────────────────────────────
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Moderador. Cambia aquí el correo (y en VITE_ADMIN_EMAIL)
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'diego.vilches@mayor.cl'
+        && request.auth.token.email_verified == true;
+    }
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function sessionPath(uid, sid) {
+      return /databases/$(database)/documents/users/$(uid)/sessions/$(sid);
+    }
+
+    function voucherPath(vid) {
+      return /databases/$(database)/documents/vouchers/$(vid);
+    }
+
+    function profilePath(uid) {
+      return /databases/$(database)/documents/profiles/$(uid);
+    }
+
+    function usernamePath(name) {
+      return /databases/$(database)/documents/usernames/$(name);
+    }
+
+    function pairId(a, b) {
+      return a < b ? a + '_' + b : b + '_' + a;
+    }
+
+    function friendshipPath(a, b) {
+      return /databases/$(database)/documents/friendships/$(pairId(a, b));
+    }
+
+    function areFriends(a, b) {
+      return exists(friendshipPath(a, b))
+        && get(friendshipPath(a, b)).data.status == 'accepted';
+    }
+
+    function balanceOf(uid) {
+      let u = get(userPath(uid)).data;
+      return u.totalMinutes - u.spentMinutes;
+    }
+
+    function validUsername(name) {
+      return name is string && name.matches('^[a-z0-9_]{3,20}$');
+    }
+
+    function validActivity(a) {
+      return a is map
+        && a.keys().hasOnly(['state', 'endAt', 'updatedAt', 'task'])
+        && a.state in ['focus', 'break', 'paused', 'idle']
+        && (a.endAt == null || a.endAt is timestamp)
+        && a.updatedAt == request.time
+        && (!('task' in a) || a.task == null || (a.task is string && a.task.size() <= 200));
+    }
+
+    // ── Usuarios (privado) ─────────────────────────────────────────────────
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(
+             ['email', 'displayName', 'photoURL', 'totalMinutes', 'spentMinutes',
+              'lastSessionId', 'lastSessionEnd', 'lastRedemptionId', 'settings', 'createdAt'])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.totalMinutes == 0
+        && request.resource.data.spentMinutes == 0
+        && request.resource.data.lastSessionEnd == request.time
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isAdmin() || (isOwner(uid) && validOwnerUpdate(uid));
+
+      allow delete: if isAdmin();
+
+      function validOwnerUpdate(uid) {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        return changed.hasOnly(
+                 ['displayName', 'photoURL', 'settings', 'totalMinutes', 'lastSessionId',
+                  'lastSessionEnd', 'spentMinutes', 'lastRedemptionId'])
+          && (!changed.hasAny(['settings']) || request.resource.data.settings is map)
+          && (!changed.hasAny(['totalMinutes', 'lastSessionId', 'lastSessionEnd'])
+                || sessionUpdateOk(uid))
+          && (!changed.hasAny(['spentMinutes', 'lastRedemptionId'])
+                || redemptionUpdateOk(uid));
+      }
+
+      // El total sube exactamente lo que dura la sesión nueva creada en el mismo batch
+      function sessionUpdateOk(uid) {
+        let sid = request.resource.data.lastSessionId;
+        return sid is string
+          && !exists(sessionPath(uid, sid))
+          && existsAfter(sessionPath(uid, sid))
+          && request.resource.data.totalMinutes
+               == resource.data.totalMinutes + getAfter(sessionPath(uid, sid)).data.minutes
+          && request.resource.data.lastSessionEnd == request.time;
+      }
+
+      // El gasto sube exactamente el costo del regalo canjeado en el mismo batch
+      function redemptionUpdateOk(uid) {
+        let vid = request.resource.data.lastRedemptionId;
+        let before = get(voucherPath(vid)).data;
+        let after = getAfter(voucherPath(vid)).data;
+        return vid is string
+          && before.userId == uid
+          && before.status == 'available'
+          && after.status == 'redeemed'
+          && request.resource.data.spentMinutes == resource.data.spentMinutes + before.cost
+          && request.resource.data.spentMinutes <= request.resource.data.totalMinutes;
+      }
+
+      // ── Sesiones ─────────────────────────────────────────────────────────
+      match /sessions/{sid} {
+        // Los amigos leen las sesiones para el ranking (ya validadas por estas reglas)
+        allow read: if isOwner(uid) || isAdmin() || (signedIn() && areFriends(request.auth.uid, uid));
+
+        allow create: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['minutes', 'createdAt', 'label', 'taskId'])
+          && request.resource.data.minutes is int
+          && request.resource.data.minutes >= 1
+          && request.resource.data.minutes <= 180
+          && request.resource.data.createdAt == request.time
+          && (!('label' in request.resource.data) || (request.resource.data.label is string
+                && request.resource.data.label.size() <= 200))
+          && getAfter(userPath(uid)).data.lastSessionId == sid
+          // No se pueden registrar más minutos que el tiempo real transcurrido
+          // desde la sesión anterior (15 s de margen por latencia).
+          && request.time + duration.value(15, 's')
+               >= get(userPath(uid)).data.lastSessionEnd
+                  + duration.value(request.resource.data.minutes, 'm');
+
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+
+      // ── Tareas ───────────────────────────────────────────────────────────
+      match /tasks/{tid} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 200;
+      }
+    }
+
+    // ── Perfil público ─────────────────────────────────────────────────────
+    // Cualquiera con sesión puede leer un perfil si conoce su uid, pero no listar.
+    match /profiles/{uid} {
+      allow get: if signedIn();
+      allow list: if isAdmin();
+
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['username', 'displayName', 'avatar', 'avatarBg', 'activity', 'status'])
+        && (!('avatarBg' in request.resource.data)
+              || (request.resource.data.avatarBg is string && request.resource.data.avatarBg.size() <= 20))
+        // Estado: texto breve visible para los amigos
+        && (!('status' in request.resource.data)
+              || (request.resource.data.status is string && request.resource.data.status.size() <= 80))
+        && validUsername(request.resource.data.username)
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 60
+        && (!('avatar' in request.resource.data)
+              || (request.resource.data.avatar is string && request.resource.data.avatar.size() <= 30))
+        // Estado del temporizador para el panel de actividad de los amigos
+        && (!('activity' in request.resource.data)
+              || (resource != null && 'activity' in resource.data
+                  && request.resource.data.activity == resource.data.activity)
+              || validActivity(request.resource.data.activity))
+        // el @usuario debe estar reservado a su nombre en el mismo batch
+        && existsAfter(usernamePath(request.resource.data.username))
+        && getAfter(usernamePath(request.resource.data.username)).data.uid == uid;
+
+      allow delete: if isAdmin();
+    }
+
+    // ── Registro de @usuarios (único por id de documento) ──────────────────
+    match /usernames/{name} {
+      allow get: if signedIn();
+      allow list: if false;
+
+      allow create: if signedIn()
+        && validUsername(name)
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(profilePath(request.auth.uid)).data.username == name;
+
+      // Liberar el nombre anterior al cambiar de @usuario
+      allow delete: if isAdmin() || (signedIn()
+        && resource.data.uid == request.auth.uid
+        && getAfter(profilePath(request.auth.uid)).data.username != name);
+
+      allow update: if false;
+    }
+
+    // ── Amistades ──────────────────────────────────────────────────────────
+    match /friendships/{fid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid in resource.data.users);
+
+      // Enviar solicitud
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['users', 'requester', 'recipient', 'status', 'createdAt', 'acceptedAt'])
+        && request.resource.data.requester == request.auth.uid
+        && request.resource.data.recipient is string
+        && request.resource.data.recipient != request.auth.uid
+        && request.resource.data.users is list
+        && request.resource.data.users.size() == 2
+        && request.resource.data.users.hasAll([request.auth.uid, request.resource.data.recipient])
+        && request.resource.data.users[0] < request.resource.data.users[1]
+        && fid == request.resource.data.users[0] + '_' + request.resource.data.users[1]
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.acceptedAt == null
+        && exists(profilePath(request.resource.data.recipient));
+
+      // Aceptar (solo quien la recibe)
+      allow update: if signedIn()
+        && resource.data.status == 'pending'
+        && resource.data.recipient == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'acceptedAt'])
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.acceptedAt == request.time;
+
+      // Rechazar, cancelar o eliminar amistad: cualquiera de los dos
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid in resource.data.users);
+    }
+
+    // ── Chat entre amigos ──────────────────────────────────────────────────
+    // chats/{cid} usa el mismo id que la amistad (uidA_uidB): solo sus dos
+    // miembros, con la amistad aceptada, pueden leer y escribir.
+    function friendshipDoc(cid) {
+      return /databases/$(database)/documents/friendships/$(cid);
+    }
+
+    function inChat(cid) {
+      return signedIn()
+        && exists(friendshipDoc(cid))
+        && get(friendshipDoc(cid)).data.status == 'accepted'
+        && request.auth.uid in get(friendshipDoc(cid)).data.users;
+    }
+
+    match /chats/{cid} {
+      // Resumen: último mensaje y hasta cuándo leyó cada uno
+      allow read: if inChat(cid);
+      allow create, update: if inChat(cid) && validChatMeta();
+
+      function validChatMeta() {
+        let d = request.resource.data;
+        let me = request.auth.uid;
+        let changed = resource == null ? d.keys() : d.diff(resource.data).affectedKeys();
+        return d.keys().hasOnly(['lastMessageAt', 'lastFrom', 'lastText', 'readAt', 'jointDays', 'lastJointDay'])
+          // Estudio en conjunto: se agrega exactamente un día nuevo, junto a su felicitación
+          && (!changed.hasAny(['jointDays', 'lastJointDay']) || validJointDay(cid, d))
+          && (!changed.hasAny(['lastMessageAt', 'lastFrom', 'lastText'])
+                || (d.lastFrom == me && d.lastMessageAt == request.time
+                    && d.lastText is string && d.lastText.size() <= 120))
+          && (!changed.hasAny(['readAt'])
+                || (d.readAt is map && d.readAt[me] == request.time
+                    && (resource == null || !('readAt' in resource.data)
+                          ? d.readAt.keys().hasOnly([me])
+                          : d.readAt.diff(resource.data.readAt).affectedKeys().hasOnly([me]))));
+      }
+
+      function validJointDay(cid, d) {
+        let old = resource == null || !('jointDays' in resource.data) ? [] : resource.data.jointDays;
+        return d.lastJointDay is string
+          && d.lastJointDay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && d.jointDays is list
+          && d.jointDays.size() == old.size() + 1
+          && d.jointDays.hasAll(old)
+          && d.jointDays.hasAny([d.lastJointDay])
+          && !old.hasAny([d.lastJointDay])
+          && existsAfter(/databases/$(database)/documents/chats/$(cid)/messages/$('joint-' + d.lastJointDay));
+      }
+
+      match /messages/{mid} {
+        allow read: if inChat(cid);
+        allow create: if inChat(cid)
+          && request.resource.data.keys().hasOnly(['from', 'text', 'createdAt', 'type', 'day'])
+          // Felicitación de estudio en conjunto: una por día (id fijo joint-AAAA-MM-DD)
+          && (!('type' in request.resource.data)
+                || (request.resource.data.type == 'joint'
+                    && request.resource.data.day is string
+                    && mid == 'joint-' + request.resource.data.day))
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        // Cada uno puede borrar sus propios mensajes
+        allow delete: if inChat(cid) && resource.data.from == request.auth.uid;
+      }
+    }
+
+    // ── Regalos ────────────────────────────────────────────────────────────
+    match /vouchers/{vid} {
+      allow read: if isAdmin()
+        || (signedIn() && (resource.data.userId == request.auth.uid
+                           || resource.data.get('fromId', null) == request.auth.uid));
+
+      // Enviar un regalo a un amigo, con costo ≤ saldo del que envía
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(
+             ['title', 'description', 'cost', 'icon', 'userId', 'userName', 'userUsername',
+              'fromId', 'fromName', 'fromUsername', 'status', 'createdAt', 'redeemedAt', 'deliveredAt'])
+        && request.resource.data.fromId == request.auth.uid
+        && request.resource.data.userId is string
+        && request.resource.data.userId != request.auth.uid
+        && areFriends(request.auth.uid, request.resource.data.userId)
+        && validGiftFields()
+        && request.resource.data.cost <= balanceOf(request.auth.uid)
+        && request.resource.data.status == 'available'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.redeemedAt == null
+        && request.resource.data.deliveredAt == null;
+
+      allow update: if isAdmin() || senderEdit() || senderDeliver() || ownerRedeem(vid);
+
+      // Quien envía puede retirarlo mientras no se haya canjeado; el moderador siempre
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.get('fromId', null) == request.auth.uid
+            && resource.data.status == 'available');
+
+      function validGiftFields() {
+        let d = request.resource.data;
+        return d.title is string && d.title.size() > 0 && d.title.size() <= 80
+          && d.description is string && d.description.size() <= 300
+          && d.icon is string && d.icon.size() <= 20
+          && d.cost is int && d.cost >= 1;
+      }
+
+      // Editar un regalo aún disponible (el costo sigue limitado por el saldo)
+      function senderEdit() {
+        return signedIn()
+          && resource.data.get('fromId', null) == request.auth.uid
+          && resource.data.status == 'available'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'cost', 'icon'])
+          && validGiftFields()
+          && (request.resource.data.cost == resource.data.cost
+              || request.resource.data.cost <= balanceOf(request.auth.uid));
+      }
+
+      // Marcar como entregado un regalo ya canjeado
+      function senderDeliver() {
+        return signedIn()
+          && resource.data.get('fromId', null) == request.auth.uid
+          && resource.data.status == 'redeemed'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'deliveredAt'])
+          && request.resource.data.status == 'delivered'
+          && request.resource.data.deliveredAt == request.time;
+      }
+
+      // El destinatario canjea un regalo disponible y paga su costo en el mismo batch
+      function ownerRedeem(vid) {
+        let uid = request.auth.uid;
+        return signedIn()
+          && resource.data.userId == uid
+          && resource.data.status == 'available'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'redeemedAt'])
+          && request.resource.data.status == 'redeemed'
+          && request.resource.data.redeemedAt == request.time
+          && getAfter(userPath(uid)).data.lastRedemptionId == vid
+          && getAfter(userPath(uid)).data.spentMinutes
+               == get(userPath(uid)).data.spentMinutes + resource.data.cost;
+      }
+    }
+  }
+}

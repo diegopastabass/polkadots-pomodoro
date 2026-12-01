@@ -1,0 +1,2 @@
+Emoji de Noto Emoji (Google) — Apache License 2.0
+https://github.com/googlefonts/noto-emoji

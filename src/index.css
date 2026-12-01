@@ -1,0 +1,241 @@
+@import '@fontsource/press-start-2p/400.css';
+@import '@fontsource/vt323/400.css';
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Paleta: rosado pastel, blanco y negro ─────────────────────────────── */
+:root {
+  --paper: #efb3d6;        /* fondo rosado de los lunares */
+  --dot: #4b4249;          /* lunares gris carbón */
+  --card: #fffafc;
+  --card-2: #fde7f2;
+  --ink: #1b1619;
+  --muted: #6e5a66;
+  --pink: #ff9fcf;
+  --pink-deep: #e8559c;
+  --pink-soft: #ffd6ea;
+  --mint: #b9f0d7;
+  --lilac: #d9c7ff;
+  --butter: #fff1a8;
+  --sky: #bfe3ff;
+  --peach: #ffd3b5;
+  --danger: #e2475f;
+  --shade: rgba(27, 22, 25, 0.35);
+}
+
+.dark {
+  --paper: #1c1820;
+  --dot: #6b3c56;
+  --card: #2a2430;
+  --card-2: #352c3c;
+  --ink: #fbeef5;
+  --muted: #c3a9b8;
+  --pink: #ff9fcf;
+  --pink-deep: #ff7ab8;
+  --pink-soft: #4a2b3d;
+  --mint: #7fd8b1;
+  --lilac: #a58ae6;
+  --butter: #e8d47a;
+  --sky: #79b8e6;
+  --peach: #e8a27c;
+  --danger: #ff6b81;
+  --shade: rgba(0, 0, 0, 0.6);
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-dot: var(--dot);
+  --color-card: var(--card);
+  --color-card-2: var(--card-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-pink: var(--pink);
+  --color-pink-deep: var(--pink-deep);
+  --color-pink-soft: var(--pink-soft);
+  --color-mint: var(--mint);
+  --color-lilac: var(--lilac);
+  --color-butter: var(--butter);
+  --color-sky: var(--sky);
+  --color-peach: var(--peach);
+  --color-danger: var(--danger);
+
+  --font-pixel: 'Press Start 2P', ui-monospace, monospace;
+  --font-body: 'VT323', ui-monospace, monospace;
+
+  --animate-pop: pop 0.18s steps(3) both;
+  --animate-blink: blink 1s steps(1) infinite;
+  --animate-float: float 2.4s steps(4) infinite;
+  --animate-hop: hop 0.9s steps(2) infinite;
+  --animate-sway: sway 2s steps(2) infinite;
+  --animate-zzz: zzz 2.4s steps(4) infinite;
+}
+
+@keyframes pop {
+  from { transform: scale(0.85); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes blink {
+  50% { opacity: 0; }
+}
+@keyframes hop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-12%); }
+}
+@keyframes sway {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+@keyframes zzz {
+  0% { transform: translate(0, 0); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(4px, -10px); opacity: 0; }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+/* ── Base ──────────────────────────────────────────────────────────────── */
+@layer base {
+  html {
+    -webkit-font-smoothing: none;
+    -moz-osx-font-smoothing: grayscale;
+    font-smooth: never;
+  }
+  body {
+    @apply bg-paper text-ink font-body;
+    font-size: 1.3rem;
+    line-height: 1.25;
+    min-height: 100dvh;
+  }
+  ::selection {
+    background: var(--pink-deep);
+    color: #fff;
+  }
+  button, [role='button'], label {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 3px dashed var(--pink-deep);
+    outline-offset: 4px;
+  }
+  svg {
+    shape-rendering: crispEdges;
+  }
+}
+
+/* ── Utilidades pixel art ─────────────────────────────────────────────── */
+@layer components {
+  /* Fondo de lunares (inspirado en la imagen) */
+  .polka {
+    background-color: var(--paper);
+    background-image:
+      radial-gradient(var(--dot) 22%, transparent 24%),
+      radial-gradient(var(--dot) 22%, transparent 24%);
+    background-size: 36px 36px;
+    background-position: 0 0, 18px 18px;
+  }
+
+  /* Caja con esquinas recortadas tipo pixel + sombra escalonada */
+  .pixel-box {
+    position: relative;
+    margin: 4px;
+    box-shadow:
+      0 -4px 0 0 var(--ink),
+      0 4px 0 0 var(--ink),
+      -4px 0 0 0 var(--ink),
+      4px 0 0 0 var(--ink),
+      4px 8px 0 0 var(--shade),
+      8px 4px 0 0 var(--shade);
+  }
+  .pixel-box-flat {
+    position: relative;
+    margin: 4px;
+    box-shadow:
+      0 -4px 0 0 var(--ink),
+      0 4px 0 0 var(--ink),
+      -4px 0 0 0 var(--ink),
+      4px 0 0 0 var(--ink);
+  }
+
+  .pixel-btn {
+    @apply font-pixel inline-flex items-center justify-center gap-2 select-none uppercase;
+    position: relative;
+    margin: 4px;
+    padding: 0.7rem 1rem;
+    font-size: 0.7rem;
+    line-height: 1;
+    transition: transform 60ms steps(1), box-shadow 60ms steps(1);
+    box-shadow:
+      0 -4px 0 0 var(--ink),
+      0 4px 0 0 var(--ink),
+      -4px 0 0 0 var(--ink),
+      4px 0 0 0 var(--ink),
+      inset -4px -4px 0 0 rgba(0, 0, 0, 0.18),
+      inset 4px 4px 0 0 rgba(255, 255, 255, 0.45),
+      4px 8px 0 0 var(--shade),
+      8px 4px 0 0 var(--shade);
+  }
+  .pixel-btn:hover:not(:disabled) {
+    filter: brightness(1.05);
+  }
+  .pixel-btn:active:not(:disabled) {
+    transform: translate(4px, 4px);
+    box-shadow:
+      0 -4px 0 0 var(--ink),
+      0 4px 0 0 var(--ink),
+      -4px 0 0 0 var(--ink),
+      4px 0 0 0 var(--ink),
+      inset 4px 4px 0 0 rgba(0, 0, 0, 0.18);
+  }
+  .pixel-btn:disabled {
+    opacity: 0.5;
+  }
+
+  .pixel-input {
+    @apply bg-card text-ink font-body w-full px-3 py-2 text-xl;
+    margin: 4px;
+    width: calc(100% - 8px);
+    box-shadow:
+      0 -4px 0 0 var(--ink),
+      0 4px 0 0 var(--ink),
+      -4px 0 0 0 var(--ink),
+      4px 0 0 0 var(--ink),
+      inset 4px 4px 0 0 rgba(0, 0, 0, 0.08);
+  }
+  .pixel-input:focus {
+    outline: none;
+    background: var(--card-2);
+  }
+
+  /* Rayado diagonal escalonado para barras de progreso */
+  .pixel-stripes {
+    background-image: repeating-linear-gradient(
+      90deg,
+      transparent 0 8px,
+      rgba(255, 255, 255, 0.35) 8px 12px
+    );
+  }
+
+  .text-shadow-pixel {
+    text-shadow:
+      3px 3px 0 var(--ink);
+  }
+  .text-outline {
+    text-shadow:
+      -2px -2px 0 var(--ink), 2px -2px 0 var(--ink),
+      -2px 2px 0 var(--ink), 2px 2px 0 var(--ink),
+      4px 4px 0 var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
